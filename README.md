@@ -1,77 +1,74 @@
-# kr2-recomp
-Unofficial native PC port of Fist of the North Star: Ken's Rage 2 (Xbox 360) via ReXGlue static recompilation. Bring your own disc, no game files included. 
-FIST OF THE NORTH STAR: KEN'S RAGE 2 - NATIVE PC RECOMP
-=======================================================
+# Ken's Rage 2: Recompiled
 
-A native Windows version of the Xbox 360 game, made by static recompilation with the
-ReXGlue SDK. It is NOT an emulator, and it does NOT include the game.
+An **unofficial** native Windows port of *Fist of the North Star: Ken's Rage 2* (Xbox 360),
+made by static recompilation with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk).
+The game's PowerPC code is translated to C++ ahead of time and compiled into a normal Windows
+program. It is not an emulator.
 
-This is an unofficial fan project. It is not made, endorsed or supported by Koei Tecmo,
-Omega Force or Microsoft. All game content belongs to its owners.
+> **This repository contains no game data.** You need your own copy of the game.
+> Not affiliated with, endorsed or supported by Koei Tecmo, Omega Force or Microsoft.
 
+## Playing
 
-YOU NEED
---------
-- Your own copy of Fist of the North Star: Ken's Rage 2 for Xbox 360, as a disc image (.iso)
-  made from your own disc. Only the USA/Europe disc is supported (title ID 4B5607E3).
-  Other versions will be refused by the launcher.
-- Windows 10 or 11, 64-bit.
-- A graphics card with DirectX 12.
-- Microsoft Visual C++ 2015-2022 Redistributable (x64). If it's missing, the launcher
-  shows a "Get VC++ runtime" button that opens Microsoft's official download.
-- About 8 GB of free space for the game files.
+1. Download the latest release zip and extract it anywhere (not inside Program Files).
+2. Run `KR2Launcher.exe` → **Set up from ISO…** → pick a disc image made from **your own**
+   Xbox 360 copy. The launcher checks it's the supported version and extracts it.
+3. Click **LAUNCH**.
 
+**Supported version:** Xbox 360, USA/Europe disc, title ID `4B5607E3`. Other versions are refused,
+because the recompiled code is tied to that exact executable.
 
-FIRST-TIME SETUP
-----------------
-1. Extract this whole folder somewhere (not inside Program Files).
-2. Run KR2Launcher.exe.
-3. Click "Set up from ISO..." and choose your Ken's Rage 2 disc image.
-   The launcher checks that it's the supported version, then extracts it into the
-   "game" folder. This takes a few minutes. After that the ISO isn't needed anymore.
-4. Click LAUNCH.
+**Requirements:** Windows 10/11 64-bit · DirectX 12 GPU ·
+[Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)
+(the launcher tells you if it's missing) · about 8 GB free.
 
+**DLC:** if you own it, use **Add DLC…** in the launcher with the DLC package files. They install
+automatically on the next start.
 
-DLC (OPTIONAL)
---------------
-If you own the DLC, click "Add DLC..." and select the DLC package files (the files
-inside your DLC download, not .zip files - unzip them first). They install
-automatically the next time the game starts. DLC for other games is refused.
+**Hotkeys:** F4 settings (untick `ui > fullscreen` to leave fullscreen) · Alt+F4 quit.
 
+**Mods:** files in `mods\` replace game files at the same path.
 
-CONTROLS AND HOTKEYS
---------------------
-- Xbox-compatible controllers work out of the box.
-- F4      Settings menu. To leave fullscreen while playing: F4 > "ui" > untick fullscreen.
-- Alt+F4  Quit.
-- Fullscreen and window size for the next start are set in the launcher.
+## Status
 
+- Boots and plays; tested through the first stage with good performance.
+- All 9 Ken's Rage 2 DLC packs install and load.
+- Fixed: missing character parts (the launcher passes `--xenos.allow_invalid_fetch_constants=true`
+  by default).
 
-MODS
-----
-Files placed in the "mods" folder replace game files at the same path.
-See mods\README.txt. Turn mods on/off with "Load mods" in the launcher.
+Found a problem? Open an issue and attach the newest log from `bin\logs\`.
 
+## Building from source
 
-WHERE THINGS ARE
-----------------
-- Saves:   bin\user\
-- Logs:    bin\logs\   (include the newest log if you report a problem)
-- Game:    game\       (created by the setup)
+You need your own disc's files in `game\` at the repo root (never commit them), plus the
+toolchain in [MAINTAINERS.md](MAINTAINERS.md): ReXGlue SDK v0.14.0, LLVM/Clang 22, Visual Studio
+2022 (C++ workload), CMake and Ninja.
 
+```
+kr2recomp\build.bat     codegen from game\default.xex → configure → build kr2.exe
+launcher\build.bat      builds KR2Launcher.exe and runs its tests
+```
 
-TROUBLESHOOTING
----------------
-- "not the supported version": your disc image is a different release of the game.
-- Nothing happens / missing DLL errors: install the Visual C++ Redistributable (x64).
-- Graphics glitches: the launcher's default Extra arguments include
-  --xenos.allow_invalid_fetch_constants=true, which fixes missing character parts.
-  Keep it unless told otherwise.
+Codegen output (`kr2recomp\generated\`) is the translated game code. It's created locally by the
+build and must not be committed or uploaded.
 
+## Repository layout
 
-CREDITS AND LICENSES
---------------------
-- Built with the ReXGlue SDK (rexglue/rexglue-sdk on GitHub), BSD 3-Clause license.
-  Its license and the licenses of the libraries it ships with (SDL3, FFmpeg, Dear ImGui,
-  spdlog, and others) are in LICENSES\ReXGlue-SDK.
-- The launcher and its wallpaper (an original illustration) were made for this project.
+| Folder | What |
+|---|---|
+| `kr2recomp/` | ReXGlue project: manifest, CMake, `main.cpp`, DLC installer |
+| `launcher/` | Launcher (C#, .NET Framework 4.x): settings, ISO setup, DLC, mods |
+| `tools/extract/` | Standalone Xbox disc image extractor + test image generator |
+| `MAINTAINERS.md` | Toolchain, internals, release checklist |
+
+## Credits
+
+- [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) (BSD 3-Clause), which does the heavy lifting.
+  Its third-party licenses ship with each release in `LICENSES\`.
+- The launcher wallpaper is an original illustration made for this project.
+
+## License
+
+The code in this repository is BSD 3-Clause; see [LICENSE](LICENSE). That covers only this
+project's own code. *Fist of the North Star: Ken's Rage 2* and all of its content belong to their
+respective owners.
