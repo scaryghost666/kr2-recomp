@@ -8,7 +8,7 @@ if not exist "%CSC%" (
   exit /b 1
 )
 cd /d "%~dp0"
-"%CSC%" /nologo /codepage:65001 /target:winexe /win32icon:src\app.ico /resource:src\wallpaper.jpg,KR2Launcher.wallpaper.jpg /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:..\KR2Launcher.exe src\Core.cs src\Xiso.cs src\GameSetup.cs src\MainForm.cs || exit /b 1
+"%CSC%" /nologo /codepage:65001 /target:winexe /win32icon:src\app.ico /resource:src\wallpaper.jpg,KR2Launcher.wallpaper.jpg /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:..\KR2Launcher.exe src\Core.cs src\Xiso.cs src\GameSetup.cs src\MainForm.cs src\SettingsForm.cs || exit /b 1
 "%CSC%" /nologo /codepage:65001 /target:exe /out:tests\tests.exe src\Core.cs src\Xiso.cs src\GameSetup.cs tests\Tests.cs || exit /b 1
 tests\tests.exe || exit /b 1
 echo Built ..\KR2Launcher.exe

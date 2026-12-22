@@ -33,6 +33,22 @@ static class Tests
         return st;
     }
 
+    static readonly string[] PcPrefixes = { "--ui.fullscreen_exclusive=", "--ui.monitor=", "--ui.aspect_ratio=",
+        "--ui.video_mode_", "--gpu.", "--xenos.", "--apu.", "--hid." };
+    static string Core(List<string> args)
+    {
+        var keep = new List<string>();
+        foreach (var a in args)
+        {
+            bool pc = false;
+            foreach (var pre in PcPrefixes) if (a.StartsWith(pre)) pc = true;
+            if (!pc) keep.Add(a);
+        }
+        return string.Join("|", keep.ToArray());
+    }
+    static bool Has(LaunchPlan p, string arg) { return p.Args.Contains(arg); }
+    static int CountPrefix(LaunchPlan p, string pre) { return p.Args.FindAll(a => a.StartsWith(pre)).Count; }
+
     static int Main()
     {
         // ---- quoting round-trips through the splitter ----
@@ -127,7 +143,7 @@ static class Tests
             p = Planner.Build(Norm(new LauncherSettings()), b, fs);
             Eq(true, p.CanLaunch, "all present -> can launch");
             Eq("--title.game_root=" + game + "|--ui.fullscreen=true|--ui.window_width=1920|--ui.window_height=1080",
-               string.Join("|", p.Args.ToArray()), "default args");
+               Core(p.Args), "default args");
 
             var s = Norm(new LauncherSettings { GameDataDir = game + Path.DirectorySeparatorChar, Fullscreen = false });
             p = Planner.Build(s, b, fs);
@@ -151,14 +167,14 @@ static class Tests
             p = Planner.Build(s, b, fs);
             Eq(true, p.CanLaunch, "extra args ok");
             Eq("--title.game_root=" + game + "|--ui.window_width=1920|--ui.window_height=1080|--fullscreen|false|--vsync=true|--x=a b",
-               string.Join("|", p.Args.ToArray()), "extra args override managed fullscreen, appended last");
+               Core(p.Args), "extra args override managed fullscreen, appended last");
 
             s = Norm(new LauncherSettings { ExtraArgs = "--game_data_root=E:\\other" });
             p = Planner.Build(s, b, fs);
             True(!string.Join("|", p.Args.ToArray()).Contains("--title.game_root=" + game), "old-name data override drops field");
             s = Norm(new LauncherSettings { ExtraArgs = "--ui.window_width=800 --title.update_root=x" });
             p = Planner.Build(s, b, fs);
-            Eq("--title.game_root=" + game + "|--ui.fullscreen=true|--ui.window_height=1080|--ui.window_width=800|--title.update_root=x", string.Join("|", p.Args.ToArray()), "new-name overrides");
+            Eq("--title.game_root=" + game + "|--ui.fullscreen=true|--ui.window_height=1080|--ui.window_width=800|--title.update_root=x", Core(p.Args), "new-name overrides");
             Eq("title.game_root", Planner.CanonicalName("paths.game_data_root"), "alias canonical");
 
             s = Norm(new LauncherSettings { ExtraArgs = "--a \"oops" });
@@ -182,7 +198,62 @@ static class Tests
             Eq(true, Planner.Build(Norm(new LauncherSettings()), b, fs, sys).CanLaunch, "app-local VC++ runtime ok");
             // release defaults
             Eq("bin\\kr2.exe", new LauncherSettings().GameExe, "release default exe");
-            Eq(LauncherSettings.DefaultExtraArgs, new LauncherSettings().ExtraArgs, "fetch-constant fix on by default");
+            Eq(true, new LauncherSettings().FixMissingParts, "fetch-constant fix on by default");
+            // ---- PC settings ----
+            {
+                var d = new LauncherSettings();
+                Eq(1920, d.GameWidth, "default game width is PC 1080p"); Eq(1080, d.GameHeight, "default game height");
+                Eq(30, d.FrameRate, "frame rate defaults to original 30"); Eq(true, d.FixMissingParts, "fix on by default");
+                Eq("", d.ExtraArgs, "extra args empty by default");
+
+                p = Planner.Build(Norm(new LauncherSettings()), b, fs);
+                True(Has(p, "--ui.video_mode_width=1920") && Has(p, "--ui.video_mode_height=1080"), "game resolution args");
+                True(Has(p, "--gpu.resolution_scale_x=1") && Has(p, "--gpu.resolution_scale_y=1"), "render scale args");
+                True(Has(p, "--gpu.vsync=true") && Has(p, "--gpu.vblank_rate=0") && Has(p, "--gpu.frame_limit=0"), "30 FPS = original pacing");
+                True(Has(p, "--gpu.xenos.allow_invalid_fetch_constants=true"), "fix arg");
+                True(Has(p, "--gpu.anisotropic_override=5") && Has(p, "--ui.aspect_ratio=16:9") && Has(p, "--apu.gain=1"), "graphics/audio args");
+                True(p.Checks.Exists(c => c.Severity == Severity.Warning && c.Message.Contains("1920x1080")), "non-720p game res warns");
+
+                // The vblank-rate "unlock" broke story/menu transitions; only original pacing is offered.
+                Eq(false, Planner.Build(Norm(new LauncherSettings { FrameRate = 60 }), b, fs).CanLaunch, "60 no longer allowed");
+                Eq(30, LauncherSettings.Parse("FrameRate=60").FrameRate, "old ini 60 falls back to original");
+                // 120/144/unlocked made the game run too fast in testing, so they are no longer offered
+                Eq(false, Planner.Build(Norm(new LauncherSettings { FrameRate = 144 }), b, fs).CanLaunch, "144 no longer allowed");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { FrameRate = 0 }), b, fs).CanLaunch, "unlocked no longer allowed");
+                Eq(30, LauncherSettings.Parse("FrameRate=144").FrameRate, "old ini 144 falls back to 30");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { FrameRate = 45 }), b, fs).CanLaunch, "bad frame rate blocked");
+
+                p = Planner.Build(Norm(new LauncherSettings { GameWidth = 1280, GameHeight = 720, RenderScale = 3 }), b, fs);
+                True(Has(p, "--gpu.resolution_scale_x=3") && !p.Checks.Exists(c => c.Message.Contains("Game resolution 1280x720")), "720p+3x no res warning");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { RenderScale = 9 }), b, fs).CanLaunch, "render scale capped");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { GameWidth = 5000 }), b, fs).CanLaunch, "game res range");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { AspectRatio = "7:3" }), b, fs).CanLaunch, "bad aspect blocked");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { VolumePercent = 300 }), b, fs).CanLaunch, "volume range");
+                p = Planner.Build(Norm(new LauncherSettings { VolumePercent = 150, Mute = true, Fullscreen = true, ExclusiveFullscreen = true }), b, fs);
+                True(Has(p, "--apu.gain=1.5") && Has(p, "--apu.mute=true") && Has(p, "--ui.fullscreen_exclusive=true"), "audio + exclusive");
+                p = Planner.Build(Norm(new LauncherSettings { Fullscreen = false, ExclusiveFullscreen = true }), b, fs);
+                True(Has(p, "--ui.fullscreen_exclusive=false"), "windowed never exclusive");
+                p = Planner.Build(Norm(new LauncherSettings { FixMissingParts = false }), b, fs);
+                Eq(0, CountPrefix(p, "--gpu.xenos.allow_invalid_fetch_constants"), "fix off -> no arg");
+
+                // Extra arguments still win, by full or short name
+                p = Planner.Build(Norm(new LauncherSettings { FrameRate = 60, ExtraArgs = "--vblank_rate=90" }), b, fs);
+                Eq(0, CountPrefix(p, "--gpu.vblank_rate="), "short-name override drops managed vblank");
+                True(p.Args[p.Args.Count - 1] == "--vblank_rate=90", "override appended");
+
+                // ini round trip + v1.0.0 migration
+                var all = new LauncherSettings { GameWidth = 2560, GameHeight = 1440, RenderScale = 2, AspectRatio = "21:9",
+                    Anisotropic = -1, GraphicsApi = "vulkan", FixMissingParts = false, Mute = true, MuteUnfocused = true, VolumePercent = 80,
+                    Vibration = false, BackgroundInput = true, KeyboardAsPad = true, ExclusiveFullscreen = true, Monitor = 2 };
+                Eq(all.Serialize(), LauncherSettings.Parse(all.Serialize()).Serialize(), "pc settings round trip");
+                var old = LauncherSettings.Parse("GameExe=x.exe\r\nExtraArgs=--xenos.allow_invalid_fetch_constants=true --foo=1\r\n");
+                Eq("--foo=1", old.ExtraArgs, "v1.0 fix arg migrated out of extra args");
+                Eq(true, old.FixMissingParts, "v1.0 fix migrated to checkbox");
+                var bad = LauncherSettings.Parse("FrameRate=999\nAspectRatio=wide\nGraphicsApi=metal\n");
+                Eq(30, bad.FrameRate, "bad framerate ignored"); Eq("16:9", bad.AspectRatio, "bad aspect ignored"); Eq("any", bad.GraphicsApi, "bad api ignored");
+                Eq("1920x1080  ·  Borderless fullscreen  ·  1x render", Planner.Summary(new LauncherSettings()), "summary");
+            }
+
             Eq("game", Planner.MakeRelative("D:\\KensRage2Recomp", "D:\\KensRage2Recomp\\game"), "rel inside");
             Eq("game\\x", Planner.MakeRelative("D:\\KensRage2Recomp\\", "d:\\kensrage2recomp\\game\\x"), "rel case-insensitive");
             Eq("D:\\KensRage2RecompOld\\g", Planner.MakeRelative("D:\\KensRage2Recomp", "D:\\KensRage2RecompOld\\g"), "rel sibling prefix kept absolute");

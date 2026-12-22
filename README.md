@@ -8,12 +8,19 @@ program. It is not an emulator.
 > **This repository contains no game data.** You need your own copy of the game.
 > Not affiliated with, endorsed or supported by Koei Tecmo, Omega Force or Microsoft.
 
-## Playing
+## Playing (Windows)
 
-1. Download the latest release zip and extract it anywhere (not inside Program Files).
+1. Download the latest Windows release zip and extract it anywhere (not inside Program Files).
 2. Run `KR2Launcher.exe` → **Set up from ISO…** → pick a disc image made from **your own**
    Xbox 360 copy. The launcher checks it's the supported version and extracts it.
-3. Click **LAUNCH**.
+3. Optional: **Settings…** for resolution, display mode, graphics, audio and controls.
+4. Click **LAUNCH**.
+
+## Playing (Linux / Steam Deck)
+
+Download the Linux release, then `./setup.sh "/path/to/your.iso"` and `./play.sh`.
+Settings are in `kr2.conf`. On Steam Deck, add `play.sh` to Steam as a non-Steam game.
+See [linux/README-LINUX.txt](linux/README-LINUX.txt).
 
 **Supported version:** Xbox 360, USA/Europe disc, title ID `4B5607E3`. Other versions are refused,
 because the recompiled code is tied to that exact executable.
@@ -25,7 +32,7 @@ because the recompiled code is tied to that exact executable.
 **DLC:** if you own it, use **Add DLC…** in the launcher with the DLC package files. They install
 automatically on the next start.
 
-**Hotkeys:** F4 settings (untick `ui > fullscreen` to leave fullscreen) · Alt+F4 quit.
+**Hotkeys:** F3 FPS counter · F4 settings (untick `ui > fullscreen` to leave fullscreen) · Alt+F4 quit.
 
 **Mods:** files in `mods\` replace game files at the same path.
 
@@ -33,8 +40,9 @@ automatically on the next start.
 
 - Boots and plays; tested through the first stage with good performance.
 - All 9 Ken's Rage 2 DLC packs install and load.
-- Fixed: missing character parts (the launcher passes `--xenos.allow_invalid_fetch_constants=true`
-  by default).
+- Runs at the game's own 60 FPS; PC resolutions (1080p default), supersampling, 16x filtering.
+- Fixed: missing character parts (Settings > Graphics, on by default).
+- Linux / Steam Deck build (Vulkan). Not yet tested on real hardware; reports welcome.
 
 Found a problem? Open an issue and attach the newest log from `bin\logs\`.
 
@@ -57,7 +65,8 @@ build and must not be committed or uploaded.
 | Folder | What |
 |---|---|
 | `kr2recomp/` | ReXGlue project: manifest, CMake, `main.cpp`, DLC installer |
-| `launcher/` | Launcher (C#, .NET Framework 4.x): settings, ISO setup, DLC, mods |
+| `launcher/` | Windows launcher (C#, .NET Framework 4.x): PC settings, ISO setup, DLC, mods |
+| `linux/` | Linux / Steam Deck scripts: setup, play, add DLC, settings file |
 | `tools/extract/` | Standalone Xbox disc image extractor + test image generator |
 | `MAINTAINERS.md` | Toolchain, internals, release checklist |
 

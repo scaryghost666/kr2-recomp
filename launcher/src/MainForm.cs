@@ -45,18 +45,14 @@ namespace KR2Launcher
         static readonly Color WarnC = Color.FromArgb(230, 180, 60);
         static readonly Color ErrC = Color.FromArgb(240, 90, 90);
 
-        static readonly int[,] Presets = {
-            { 1280, 720 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1080 },
-            { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } };
 
         readonly string baseDir;
         readonly string settingsPath;
         LauncherSettings settings;
 
         TextBox exeBox, dataBox, updBox, modsBox, extraBox, previewBox;
-        CheckBox fullscreenBox, closeBox, modsOnBox;
-        ComboBox resCombo;
-        NumericUpDown wBox, hBox;
+        CheckBox closeBox, modsOnBox;
+        Label summaryLabel;
         TableLayoutPanel statusPanel;
         Button launchBtn;
         Label footer;
@@ -72,7 +68,6 @@ namespace KR2Launcher
         bool wallpaperIsCustom;
         Bitmap backCache;
         public static readonly string[] CustomWallpaperNames = { "wallpaper.jpg", "wallpaper.jpeg", "wallpaper.png", "wallpaper.bmp" };
-        bool syncing;
         readonly List<Label> rowLabels = new List<Label>();
         Process running;
 
@@ -178,26 +173,12 @@ namespace KR2Launcher
             setupPanel.Controls.Add(setupLabel);
             AddRoot(setupPanel);
 
-            // Display
-            var disp = Section("Display");
-            fullscreenBox = new CheckBox { Text = "Fullscreen", AutoSize = true, ForeColor = Fg, Margin = new Padding(0, 4, 0, 4) };
-            disp.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            disp.Controls.Add(new Label { AutoSize = true, Text = "" }, 0, disp.RowCount);
-            disp.Controls.Add(fullscreenBox, 1, disp.RowCount);
-            disp.SetColumnSpan(fullscreenBox, 2);
-            disp.RowCount++;
-
-            resCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Panel, ForeColor = Fg, Width = 150, Margin = new Padding(0, 3, 10, 3) };
-            for (int i = 0; i < Presets.GetLength(0); i++) resCombo.Items.Add(Presets[i, 0] + " x " + Presets[i, 1]);
-            resCombo.Items.Add("Custom");
-            wBox = new NumericUpDown { BackColor = Panel, ForeColor = Fg, BorderStyle = BorderStyle.FixedSingle, Minimum = Planner.MinW, Maximum = Planner.MaxW, Width = 70, Margin = new Padding(0, 3, 4, 3) };
-            hBox = new NumericUpDown { BackColor = Panel, ForeColor = Fg, BorderStyle = BorderStyle.FixedSingle, Minimum = Planner.MinH, Maximum = Planner.MaxH, Width = 70, Margin = new Padding(4, 3, 0, 3) };
-            var resRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            resRow.Controls.Add(resCombo);
-            resRow.Controls.Add(wBox);
-            resRow.Controls.Add(new Label { Text = "x", AutoSize = true, ForeColor = Dim, Margin = new Padding(0, 6, 0, 0) });
-            resRow.Controls.Add(hBox);
-            AddRow(disp, "Window size", resRow);
+            // Display & graphics: a summary here, the full PC settings in their own window
+            var disp = Section("Display and graphics");
+            summaryLabel = new Label { AutoSize = true, ForeColor = Fg, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 6, 8) };
+            var settingsBtn = SmallButton("Settings...");
+            settingsBtn.Click += (s, e) => OpenSettings();
+            AddRow(disp, "Current", summaryLabel, settingsBtn);
             AddRoot(disp.Parent);
 
             // Advanced
@@ -250,21 +231,7 @@ namespace KR2Launcher
             EventHandler changed = (s, e) => RefreshStatus();
             exeBox.TextChanged += changed; dataBox.TextChanged += changed; updBox.TextChanged += changed;
             modsBox.TextChanged += changed; modsOnBox.CheckedChanged += changed;
-            extraBox.TextChanged += changed; fullscreenBox.CheckedChanged += changed;
-            resCombo.SelectedIndexChanged += (s, e) =>
-            {
-                if (syncing) return;
-                int i = resCombo.SelectedIndex;
-                if (i >= 0 && i < Presets.GetLength(0))
-                {
-                    syncing = true;
-                    wBox.Value = Presets[i, 0]; hBox.Value = Presets[i, 1];
-                    syncing = false;
-                }
-                RefreshStatus();
-            };
-            EventHandler sizeChanged = (s, e) => { if (!syncing) SyncPreset(); RefreshStatus(); };
-            wBox.ValueChanged += sizeChanged; hBox.ValueChanged += sizeChanged;
+            extraBox.TextChanged += changed;
         }
 
         void AddRoot(Control c)
@@ -426,43 +393,24 @@ namespace KR2Launcher
             updBox.Text = settings.UpdateDataDir;
             modsBox.Text = settings.ModsDir;
             modsOnBox.Checked = settings.ModsEnabled;
-            fullscreenBox.Checked = settings.Fullscreen;
-            syncing = true;
-            wBox.Value = Clamp(settings.WindowWidth, Planner.MinW, Planner.MaxW);
-            hBox.Value = Clamp(settings.WindowHeight, Planner.MinH, Planner.MaxH);
-            syncing = false;
-            SyncPreset();
+            summaryLabel.Text = Planner.Summary(settings);
             extraBox.Text = settings.ExtraArgs;
             closeBox.Checked = settings.CloseOnLaunch;
         }
 
-        static decimal Clamp(int v, int lo, int hi) { return Math.Max(lo, Math.Min(hi, v)); }
-
-        void SyncPreset()
-        {
-            syncing = true;
-            int match = Presets.GetLength(0); // "Custom"
-            for (int i = 0; i < Presets.GetLength(0); i++)
-                if (Presets[i, 0] == (int)wBox.Value && Presets[i, 1] == (int)hBox.Value) { match = i; break; }
-            resCombo.SelectedIndex = match;
-            syncing = false;
-        }
-
         LauncherSettings FromUi()
         {
-            return new LauncherSettings
-            {
-                GameExe = exeBox.Text.Trim(),
-                GameDataDir = dataBox.Text.Trim(),
-                UpdateDataDir = updBox.Text.Trim(),
-                ModsDir = modsBox.Text.Trim(),
-                ModsEnabled = modsOnBox.Checked,
-                Fullscreen = fullscreenBox.Checked,
-                WindowWidth = (int)wBox.Value,
-                WindowHeight = (int)hBox.Value,
-                ExtraArgs = extraBox.Text.Trim(),
-                CloseOnLaunch = closeBox.Checked,
-            };
+            // Display/graphics/audio/controls live in `settings` (edited by the Settings window);
+            // the fields on this window are copied over it.
+            var r = settings.Clone();
+            r.GameExe = exeBox.Text.Trim();
+            r.GameDataDir = dataBox.Text.Trim();
+            r.UpdateDataDir = updBox.Text.Trim();
+            r.ModsDir = modsBox.Text.Trim();
+            r.ModsEnabled = modsOnBox.Checked;
+            r.ExtraArgs = extraBox.Text.Trim();
+            r.CloseOnLaunch = closeBox.Checked;
+            return r;
         }
 
         bool TrySave(bool showErrors)
@@ -494,7 +442,7 @@ namespace KR2Launcher
 
         void RefreshStatus()
         {
-            if (statusPanel == null || syncing) return;
+            if (statusPanel == null) return;
             var plan = CurrentPlan();
             previewBox.Text = plan.CommandPreview;
 
@@ -609,6 +557,19 @@ namespace KR2Launcher
         }
 
         void SetFooter(string text, Color c) { footer.Text = text; footer.ForeColor = c; }
+
+        void OpenSettings()
+        {
+            settings = FromUi();  // keep any unsaved edits on this window
+            using (var f = new SettingsForm(settings, Icon))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK || f.Result == null) return;
+                settings = f.Result;
+            }
+            summaryLabel.Text = Planner.Summary(settings);
+            if (TrySave(true)) SetFooter("Settings saved. They apply the next time the game starts.", OkC);
+            RefreshStatus();
+        }
 
         static void OpenUrl(string url)
         {

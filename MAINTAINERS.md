@@ -256,3 +256,42 @@ Never commit real game data as test fixtures. The test generators build syntheti
 4. Re-run codegen and compare the function count and warnings with §2.
 5. The DLC installer uses `IContentManager::{ListInstalledPackages, InspectPackage, InstallContent}`.
    Check those signatures.
+
+---
+
+## 11. v1.1 findings: settings and frame rate
+
+**PC settings.** The launcher's Settings window (and `linux/kr2.conf`) map to these ReXGlue v0.14.0
+settings, all confirmed in the SDK source: `ui.video_mode_width/height` (the game's own render
+resolution; default 1920x1080, tested working), `gpu.resolution_scale_x/y` (supersampling),
+`ui.aspect_ratio`, `ui.fullscreen_exclusive`, `ui.monitor`, `gpu.anisotropic_override`,
+`gpu.driver`, `apu.gain/mute/mute_unfocused`, `hid.vibration/background_input/mnk_mode`.
+The body-parts fix is now `gpu.xenos.allow_invalid_fetch_constants` (the old `xenos.` name is an
+alias that logs a warning).
+
+**Frame rate: don't touch `gpu.vblank_rate`.** The game already presents 60 FPS at default pacing
+(F3 shows 60 in gameplay). A "60/144 FPS" option that raised `gpu.vblank_rate` (2x the target)
+was tried in v1.1 testing: gameplay coped, but menus ran at double speed and the Story intro
+(the comic-book screen) got stuck on a dark fade. The option was removed. Higher frame rates need
+the game's menu/transition timing patched in code.
+
+**Performance reference** (RTX 3050 Laptop, 1080p game resolution): 60 FPS at render scale 1x;
+40-50 FPS in heavy fights at 2x (4K internal).
+
+## 12. Linux / Steam Deck build
+
+Built in the maintainer's Linux workspace with the Linux SDK (`linux-amd64` preset, Clang 20,
+`cmake --build --preset linux-amd64-release`). Release layout:
+
+```
+play.sh  setup.sh  add-dlc.sh  kr2.conf  README-LINUX.txt
+bin/     kr2, rexglue (the SDK CLI) and the SDK's runtime .so files (RUNPATH $ORIGIN).
+         setup.sh runs `bin/rexglue vfs dump` to extract the GDFX disc image; verified
+         byte-identical to the Windows launcher's own extractor.
+mods/  LICENSES/
+```
+
+`setup.sh` checks `default.xex` against the same SHA-256 as the Windows launcher. `play.sh`
+detects a Steam Deck (DMI product name Jupiter/Galileo, or `$SteamDeck`) and defaults to 1280x720.
+The Vulkan renderer is used automatically on Linux. The Linux build hasn't been played on real
+hardware yet (the build machine has no GPU).

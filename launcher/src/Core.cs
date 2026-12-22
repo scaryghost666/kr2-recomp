@@ -20,9 +20,33 @@ namespace KR2Launcher
         public bool Fullscreen = true;
         public int WindowWidth = 1920;
         public int WindowHeight = 1080;
+
+        // ---- PC settings (all map to ReXGlue v0.14.0 settings, see Planner) ----
+        public bool ExclusiveFullscreen = false;   // ui.fullscreen_exclusive (false = borderless)
+        public int Monitor = 0;                    // ui.monitor
+        public int GameWidth = 1920;               // ui.video_mode_width: the resolution the game renders at
+        public int GameHeight = 1080;              // ui.video_mode_height
+        public int RenderScale = 1;                // gpu.resolution_scale_x/y: extra supersampling on top
+        public string AspectRatio = "16:9";        // ui.aspect_ratio
+        public int FrameRate = 30;                 // always original pacing; the game already presents 60 FPS itself.
+                                                   // Raising the vblank rate broke menus/story transitions (v1.1 testing).
+        public int Anisotropic = 5;                // gpu.anisotropic_override: -1 game, 0 off, 1..5 = 1x..16x
+        public string GraphicsApi = "any";         // gpu.driver: any (D3D12 on Windows), d3d12, vulkan
+        public bool FixMissingParts = true;        // xenos.allow_invalid_fetch_constants
+        public bool Mute = false;                  // apu.mute
+        public bool MuteUnfocused = false;         // apu.mute_unfocused
+        public int VolumePercent = 100;            // apu.gain (0..200%)
+        public bool Vibration = true;              // hid.vibration
+        public bool BackgroundInput = false;       // hid.background_input
+        public bool KeyboardAsPad = false;         // hid.mnk_mode
+
+        public static readonly string[] AspectRatios = { "stretch", "4:3", "5:4", "3:2", "16:10", "16:9", "21:9", "32:9" };
+        public static readonly int[] FrameRates = { 30 };
+        public static readonly string[] GraphicsApis = { "any", "d3d12", "vulkan" };
         // Fixes missing body parts (e.g. Bat's arms): the game uses fetch constants the GPU
         // backend would otherwise reject and skip.
-        public const string DefaultExtraArgs = "--xenos.allow_invalid_fetch_constants=true";
+        public const string FixMissingPartsArg = "--xenos.allow_invalid_fetch_constants=true";
+        public const string DefaultExtraArgs = "";   // the fix is now its own setting (FixMissingParts)
         public string ExtraArgs = DefaultExtraArgs;
         public bool CloseOnLaunch = false;
 
@@ -49,11 +73,36 @@ namespace KR2Launcher
                     case "windowwidth": s.WindowWidth = ParseInt(val, s.WindowWidth); break;
                     case "windowheight": s.WindowHeight = ParseInt(val, s.WindowHeight); break;
                     case "extraargs": s.ExtraArgs = val; break;
+                    case "exclusivefullscreen": s.ExclusiveFullscreen = ParseBool(val, s.ExclusiveFullscreen); break;
+                    case "monitor": s.Monitor = ParseInt(val, s.Monitor); break;
+                    case "gamewidth": s.GameWidth = ParseInt(val, s.GameWidth); break;
+                    case "gameheight": s.GameHeight = ParseInt(val, s.GameHeight); break;
+                    case "renderscale": s.RenderScale = ParseInt(val, s.RenderScale); break;
+                    case "aspectratio": if (Array.IndexOf(AspectRatios, val) >= 0) s.AspectRatio = val; break;
+                    case "framerate": { int f = ParseInt(val, s.FrameRate); if (Array.IndexOf(FrameRates, f) >= 0) s.FrameRate = f; break; }
+                    case "anisotropic": s.Anisotropic = ParseInt(val, s.Anisotropic); break;
+                    case "graphicsapi": if (Array.IndexOf(GraphicsApis, val) >= 0) s.GraphicsApi = val; break;
+                    case "fixmissingparts": s.FixMissingParts = ParseBool(val, s.FixMissingParts); break;
+                    case "mute": s.Mute = ParseBool(val, s.Mute); break;
+                    case "muteunfocused": s.MuteUnfocused = ParseBool(val, s.MuteUnfocused); break;
+                    case "volume": s.VolumePercent = ParseInt(val, s.VolumePercent); break;
+                    case "vibration": s.Vibration = ParseBool(val, s.Vibration); break;
+                    case "backgroundinput": s.BackgroundInput = ParseBool(val, s.BackgroundInput); break;
+                    case "keyboardaspad": s.KeyboardAsPad = ParseBool(val, s.KeyboardAsPad); break;
                     case "closeonlaunch": s.CloseOnLaunch = ParseBool(val, s.CloseOnLaunch); break;
                 }
             }
+            // v1.0.0 kept the body-parts fix in Extra arguments; it's a checkbox now.
+            if (s.ExtraArgs.IndexOf(FixMissingPartsArg, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                s.ExtraArgs = s.ExtraArgs.Replace(FixMissingPartsArg, " ").Trim();
+                while (s.ExtraArgs.Contains("  ")) s.ExtraArgs = s.ExtraArgs.Replace("  ", " ");
+                s.FixMissingParts = true;
+            }
             return s;
         }
+
+        public LauncherSettings Clone() { return Parse(Serialize()); }
 
         public string Serialize()
         {
@@ -68,6 +117,25 @@ namespace KR2Launcher
             sb.Append("Fullscreen=").Append(Fullscreen ? "true" : "false").Append("\r\n");
             sb.Append("WindowWidth=").Append(WindowWidth.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
             sb.Append("WindowHeight=").Append(WindowHeight.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+            Action<string, string> kv = (k, v) => sb.Append(k).Append('=').Append(v).Append("\r\n");
+            Func<bool, string> b = x => x ? "true" : "false";
+            Func<int, string> n = x => x.ToString(CultureInfo.InvariantCulture);
+            kv("ExclusiveFullscreen", b(ExclusiveFullscreen));
+            kv("Monitor", n(Monitor));
+            kv("GameWidth", n(GameWidth));
+            kv("GameHeight", n(GameHeight));
+            kv("RenderScale", n(RenderScale));
+            kv("AspectRatio", AspectRatio);
+            kv("FrameRate", n(FrameRate));
+            kv("Anisotropic", n(Anisotropic));
+            kv("GraphicsApi", GraphicsApi);
+            kv("FixMissingParts", b(FixMissingParts));
+            kv("Mute", b(Mute));
+            kv("MuteUnfocused", b(MuteUnfocused));
+            kv("Volume", n(VolumePercent));
+            kv("Vibration", b(Vibration));
+            kv("BackgroundInput", b(BackgroundInput));
+            kv("KeyboardAsPad", b(KeyboardAsPad));
             sb.Append("ExtraArgs=").Append(OneLine(ExtraArgs)).Append("\r\n");
             sb.Append("CloseOnLaunch=").Append(CloseOnLaunch ? "true" : "false").Append("\r\n");
             return sb.ToString();
@@ -399,8 +467,117 @@ namespace KR2Launcher
                 plan.Checks.Add(new Check(Severity.Error, string.Format(CultureInfo.InvariantCulture,
                     "Window size must be between {0}x{1} and {2}x{3}.", MinW, MinH, MaxW, MaxH)));
 
+            AddPcSettings(s, plan, overridden);
+
             plan.Args.AddRange(extra);
             return plan;
+        }
+
+        // ---------------- PC settings → ReXGlue arguments ----------------
+        public const int MinGameW = 640, MaxGameW = 4095, MinGameH = 480, MaxGameH = 4095;  // SDK ranges
+        public const int MaxRenderScale = 4;
+
+        static string Inv(int v) { return v.ToString(CultureInfo.InvariantCulture); }
+
+        static void AddArg(LaunchPlan plan, HashSet<string> overridden, string name, string value)
+        {
+            if (!overridden.Contains(name)) plan.Args.Add("--" + name + "=" + value);
+        }
+
+        static void AddPcSettings(LauncherSettings s, LaunchPlan plan, HashSet<string> overridden)
+        {
+            // Display
+            AddArg(plan, overridden, "ui.fullscreen_exclusive", s.Fullscreen && s.ExclusiveFullscreen ? "true" : "false");
+            if (s.Monitor < 0 || s.Monitor > 16)
+                plan.Checks.Add(new Check(Severity.Error, "Monitor must be between 0 and 16."));
+            else
+                AddArg(plan, overridden, "ui.monitor", Inv(s.Monitor));
+            if (Array.IndexOf(LauncherSettings.AspectRatios, s.AspectRatio) < 0)
+                plan.Checks.Add(new Check(Severity.Error, "Unknown aspect ratio: " + s.AspectRatio));
+            else
+                AddArg(plan, overridden, "ui.aspect_ratio", s.AspectRatio);
+
+            // Game resolution: what the game itself renders at (the Xbox used 1280x720)
+            if (s.GameWidth < MinGameW || s.GameWidth > MaxGameW || s.GameHeight < MinGameH || s.GameHeight > MaxGameH)
+                plan.Checks.Add(new Check(Severity.Error, string.Format(CultureInfo.InvariantCulture,
+                    "Game resolution must be between {0}x{1} and {2}x{3}.", MinGameW, MinGameH, MaxGameW, MaxGameH)));
+            else
+            {
+                AddArg(plan, overridden, "ui.video_mode_width", Inv(s.GameWidth));
+                AddArg(plan, overridden, "ui.video_mode_height", Inv(s.GameHeight));
+                if (s.GameWidth != 1280 || s.GameHeight != 720)
+                    plan.Checks.Add(new Check(Severity.Warning, "Game resolution " + s.GameWidth + "x" + s.GameHeight +
+                        " (Xbox original: 1280x720). If menus or effects look wrong, use 1280x720 with a higher render scale instead."));
+            }
+
+            // Render scale: extra supersampling on top
+            if (s.RenderScale < 1 || s.RenderScale > MaxRenderScale)
+                plan.Checks.Add(new Check(Severity.Error, "Render scale must be 1 to " + MaxRenderScale + "."));
+            else
+            {
+                AddArg(plan, overridden, "gpu.resolution_scale_x", Inv(s.RenderScale));
+                AddArg(plan, overridden, "gpu.resolution_scale_y", Inv(s.RenderScale));
+            }
+
+            // Frame rate. The game waits on the console's vblank signal and draws every 2nd one (30 FPS at
+            // the default 60 Hz vblank). Raising gpu.vblank_rate lets it draw faster; gpu.frame_limit caps
+            // the result at the chosen target. Unlocked turns guest vsync off entirely.
+            if (Array.IndexOf(LauncherSettings.FrameRates, s.FrameRate) < 0)
+                plan.Checks.Add(new Check(Severity.Error, "Unknown frame rate setting: " + s.FrameRate));
+            else if (s.FrameRate == 30)
+            {
+                AddArg(plan, overridden, "gpu.vsync", "true");
+                AddArg(plan, overridden, "gpu.vblank_rate", "0");
+                AddArg(plan, overridden, "gpu.frame_limit", "0");
+            }
+            else
+            {
+                if (s.FrameRate == 0)
+                {
+                    AddArg(plan, overridden, "gpu.vsync", "false");
+                    AddArg(plan, overridden, "gpu.frame_limit", "0");
+                }
+                else
+                {
+                    AddArg(plan, overridden, "gpu.vsync", "true");
+                    AddArg(plan, overridden, "gpu.vblank_rate", Inv(s.FrameRate * 2));
+                    AddArg(plan, overridden, "gpu.frame_limit", Inv(s.FrameRate));
+                }
+                plan.Checks.Add(new Check(Severity.Warning, "Frame rate " + (s.FrameRate == 0 ? "unlocked" : s.FrameRate + " FPS") +
+                    " is experimental. If anything runs too fast (fights, cutscenes, timers), set it back to 30."));
+            }
+
+            // Graphics
+            if (s.Anisotropic < -1 || s.Anisotropic > 5)
+                plan.Checks.Add(new Check(Severity.Error, "Texture filtering setting must be -1 to 5."));
+            else
+                AddArg(plan, overridden, "gpu.anisotropic_override", Inv(s.Anisotropic));
+            if (Array.IndexOf(LauncherSettings.GraphicsApis, s.GraphicsApi) < 0)
+                plan.Checks.Add(new Check(Severity.Error, "Unknown graphics API: " + s.GraphicsApi));
+            else
+                AddArg(plan, overridden, "gpu.driver", s.GraphicsApi);
+            if (s.FixMissingParts) AddArg(plan, overridden, "gpu.xenos.allow_invalid_fetch_constants", "true");
+
+            // Audio
+            AddArg(plan, overridden, "apu.mute", s.Mute ? "true" : "false");
+            AddArg(plan, overridden, "apu.mute_unfocused", s.MuteUnfocused ? "true" : "false");
+            if (s.VolumePercent < 0 || s.VolumePercent > 200)
+                plan.Checks.Add(new Check(Severity.Error, "Volume must be 0 to 200%."));
+            else
+                AddArg(plan, overridden, "apu.gain", (s.VolumePercent / 100.0).ToString("0.##", CultureInfo.InvariantCulture));
+
+            // Controls
+            AddArg(plan, overridden, "hid.vibration", s.Vibration ? "true" : "false");
+            AddArg(plan, overridden, "hid.background_input", s.BackgroundInput ? "true" : "false");
+            AddArg(plan, overridden, "hid.mnk_mode", s.KeyboardAsPad ? "true" : "false");
+        }
+
+        /// One-line summary for the main window, e.g. "1920x1080 · Fullscreen · 2x render · 30 FPS".
+        public static string Summary(LauncherSettings s)
+        {
+            string mode = !s.Fullscreen ? "Windowed " + s.WindowWidth + "x" + s.WindowHeight
+                        : s.ExclusiveFullscreen ? "Exclusive fullscreen" : "Borderless fullscreen";
+            return s.GameWidth + "x" + s.GameHeight + "  ·  " + mode + "  ·  " + s.RenderScale + "x render";
         }
 
         /// Stores paths inside the launcher folder as relative, so the whole folder can be moved.
@@ -430,6 +607,14 @@ namespace KR2Launcher
                 case "update_data_root": case "paths.update_data_root": case "update_root": case "title.update_root": return UpdateRoot;
                 case "game_vfs_overlay": case "title.game_vfs_overlay": return ModsOverlay;
                 case "fullscreen": case "ui.fullscreen": return Fullscreen;
+                case "allow_invalid_fetch_constants": case "xenos.allow_invalid_fetch_constants": return "gpu.xenos.allow_invalid_fetch_constants";
+                case "vsync": return "gpu.vsync";
+                case "frame_limit": return "gpu.frame_limit";
+                case "vblank_rate": return "gpu.vblank_rate";
+                case "resolution_scale_x": return "gpu.resolution_scale_x";
+                case "resolution_scale_y": return "gpu.resolution_scale_y";
+                case "video_mode_width": return "ui.video_mode_width";
+                case "video_mode_height": return "ui.video_mode_height";
                 case "window_width": case "ui.window_width": return WindowWidth;
                 case "window_height": case "ui.window_height": return WindowHeight;
                 default: return name;
