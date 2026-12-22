@@ -295,3 +295,21 @@ mods/  LICENSES/
 detects a Steam Deck (DMI product name Jupiter/Galileo, or `$SteamDeck`) and defaults to 1280x720.
 The Vulkan renderer is used automatically on Linux. The Linux build hasn't been played on real
 hardware yet (the build machine has no GPU).
+
+## 13. v1.2: spin-wait CPU fix (issue #1)
+
+The game waits for other threads in tight loops marked with the Xenon `db16cyc` hint. ReXGlue
+codegen emits that instruction as a comment only, so those loops spun at full speed on PC and
+raised CPU usage and temperatures.
+
+`kr2recomp/src/kr2_hooks.cpp` now defines a mid-asm hook, `Kr2SpinPause`, that runs x86
+`_mm_pause()`, and attaches it with `REX_MIDASM_AT(..., before)` to all 26 `db16cyc`
+addresses in `default.xex`. Codegen picks the file up through `hook_sources = ["src"]` and
+rewrites 13 of the `kr2_recomp.*.cpp` files.
+
+To check a regenerated tree: every `Kr2SpinPause();` call should sit right after a
+`// db16cyc` comment (26 calls, 26 comments). If a new SDK changes codegen and starts emitting
+db16cyc itself, remove these hooks.
+
+`PAUSE` lowers power and frees the core's sibling hardware thread; a spinning thread still
+occupies its core, so CPU usage won't drop to zero. Game timing is unchanged.
