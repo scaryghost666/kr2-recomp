@@ -42,6 +42,7 @@ automatically on the next start.
 - All 9 Ken's Rage 2 DLC packs install and load.
 - Runs at the game's own 60 FPS; PC resolutions (1080p default), supersampling, 16x filtering.
 - Fixed: missing character parts (Settings > Graphics, on by default).
+- v1.2: lower CPU usage and heat (spin-wait loops now pause the CPU; issue #1).
 - Linux / Steam Deck build (Vulkan). Not yet tested on real hardware; reports welcome.
 
 Found a problem? Open an issue and attach the newest log from `bin\logs\`.
