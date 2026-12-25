@@ -38,7 +38,7 @@ STEAM DECK
 SETTINGS
 --------
 Edit kr2.conf with any text editor (on the Deck: Desktop Mode, right-click > Open With > Kate).
-Game resolution, render scale (supersampling), fullscreen, aspect ratio, texture filtering,
+Game language (english, french, italian), game resolution, render scale, fullscreen, aspect ratio, texture filtering,
 volume and vibration are there, with explanations. Changes apply on the next start.
 The game runs at its own 60 FPS. Press F3 in game for the FPS counter (needs a keyboard).
 
@@ -66,7 +66,7 @@ TROUBLESHOOTING
 ---------------
 - "not the supported version": your disc image is a different release of the game.
 - Missing character parts: keep FIX_MISSING_PARTS=true in kr2.conf.
-- Low frame rate: set RENDER_SCALE=1 and GAME_RESOLUTION=1280x720 in kr2.conf.
+- Low frame rate: set GAME_RESOLUTION=1280x720 in kr2.conf.
 - Won't start: make sure your system has a working Vulkan driver (vulkaninfo).
 - "Permission denied": run  chmod +x setup.sh play.sh add-dlc.sh bin/kr2 bin/rexglue
 

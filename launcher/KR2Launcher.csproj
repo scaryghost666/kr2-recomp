@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ken's Rage 2 Recomp Launcher v2: fullscreen WPF launcher, .NET 8, Windows x64. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>KR2Launcher</RootNamespace>
+    <AssemblyName>KR2Launcher</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Lets the project build on non-Windows build machines too (it still only runs on Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <!-- Identity: a named, versioned program is far less likely to be flagged by antivirus heuristics. -->
+    <Product>Ken's Rage 2 Recomp Launcher</Product>
+    <AssemblyTitle>Ken's Rage 2 Recomp Launcher</AssemblyTitle>
+    <Description>Launcher for the Ken's Rage 2 PC recompilation (unofficial fan project).</Description>
+    <Company>scaryghost666 (kr2-recomp)</Company>
+    <Authors>scaryghost666</Authors>
+    <Copyright>Copyright (c) 2026 kr2-recomp contributors. BSD 3-Clause.</Copyright>
+    <Version>2.0.0</Version>
+    <FileVersion>2.0.0.0</FileVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <NeutralLanguage>en-US</NeutralLanguage>
+
+    <ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- Publish: one self-contained exe for 64-bit Windows; nothing else to install. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Page Remove="src\App.xaml" />
+    <ApplicationDefinition Include="src\App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="assets\wallpaper.jpg" />
+    <Resource Include="assets\app.ico" />
+    <EmbeddedResource Include="assets\ambient.wav" LogicalName="KR2Launcher.ambient.wav" />
+  </ItemGroup>
+
+  <!-- The tests are a separate project. -->
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+  </ItemGroup>
+
+</Project>

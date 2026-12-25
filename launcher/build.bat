@@ -1,14 +1,15 @@
 @echo off
-rem Rebuilds KR2Launcher.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
+rem Builds KR2Launcher.exe (one self-contained file, .NET 8, Windows x64) and runs the core tests.
+rem Needs the .NET 8 SDK: https://dotnet.microsoft.com/download/dotnet/8.0
 setlocal
-set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-if not exist "%CSC%" set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-if not exist "%CSC%" (
-  echo Could not find csc.exe from .NET Framework 4.x.
-  exit /b 1
-)
 cd /d "%~dp0"
-"%CSC%" /nologo /codepage:65001 /target:winexe /win32icon:src\app.ico /resource:src\wallpaper.jpg,KR2Launcher.wallpaper.jpg /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:..\KR2Launcher.exe src\Core.cs src\Xiso.cs src\GameSetup.cs src\MainForm.cs src\SettingsForm.cs || exit /b 1
-"%CSC%" /nologo /codepage:65001 /target:exe /out:tests\tests.exe src\Core.cs src\Xiso.cs src\GameSetup.cs tests\Tests.cs || exit /b 1
-tests\tests.exe || exit /b 1
+where dotnet >nul 2>nul || (echo The .NET 8 SDK is not installed. & exit /b 1)
+
+echo == Core tests
+dotnet run --project tests\Tests.csproj -c Release || exit /b 1
+
+echo == Launcher
+dotnet publish KR2Launcher.csproj -c Release -o publish || exit /b 1
+copy /y publish\KR2Launcher.exe ..\KR2Launcher.exe >nul
+echo.
 echo Built ..\KR2Launcher.exe

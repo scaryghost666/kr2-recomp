@@ -313,3 +313,31 @@ db16cyc itself, remove these hooks.
 
 `PAUSE` lowers power and frees the core's sibling hardware thread; a spinning thread still
 occupies its core, so CPU usage won't drop to zero. Game timing is unchanged.
+
+## 14. v1.3: new launcher and graphics system
+
+The launcher was rewritten in WPF on .NET 8 (`launcher/`, see its README). It publishes as one
+self-contained exe with a name, publisher, version and a Windows manifest (`asInvoker`, per-monitor DPI);
+the old unsigned .NET Framework launcher was flagged by 12/53 engines on VirusTotal, the new one by none.
+`launcher/src/Core/` is shared with the tests (`dotnet run --project launcher/tests/Tests.csproj`).
+
+Findings that shaped it:
+- **Render scale > 1 needs `gpu.xenos.readback_resolve=true`.** Without it the game doesn't draw most
+  enemies (Southern Cross) or parts of cutscene bodies: it reads back off-screen images it rendered, and
+  scaled ones weren't copied back. The launcher adds it whenever render scale > 1.
+- **Game resolution (`ui.video_mode_*`) mostly sets the output size**; the game renders its scenes at
+  a fixed internal size. Real detail comes from render scale (whole numbers only, set at start).
+- **VSync must stay on.** The game times itself off the vblank; with `gpu.vsync=false` it ran too fast.
+  `gpu.frame_limit=30` (vsync on) was tested and keeps normal speed.
+- `gpu.xenos.swap_post_effect` = none / fxaa / fxaa_extreme; `gpu.xenos.async_shader_compilation`
+  (on = fewer hitches, brief texture pop-ins). Texture cache limits exist but their units aren't
+  documented, so they aren't exposed.
+- `kernel.user_language` = 1 English, 4 French, 6 Italian, 0 host language (the disc has En/Fr/It).
+- Antivirus heuristics: avoid WMI and other "suspicious" APIs in the launcher.
+
+Hardware detection (`src/Services/HardwareProbe.cs`) runs DXGI / D3D12 / Vulkan queries in a child copy of
+the launcher (`KR2Launcher.exe --probe <file>`), so a bad driver can't crash the UI; a registry-only
+fallback runs if the child fails. Recommendations (`src/Core/Graphics.cs`) are conservative and based on
+video memory, integrated vs dedicated, laptop parts and system memory, never on card model lists.
+Not possible with ReXGlue v0.14.0: fractional render scales, dynamic resolution, DLSS/FSR/XeSS.
+

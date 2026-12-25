@@ -1,4 +1,5 @@
 # Original launcher wallpaper: wasteland dusk, ruined skyline, Big Dipper + Alcor. 1280x1520 (2x of the 640x760 window).
+import os
 import numpy as np, random
 from PIL import Image, ImageDraw, ImageFilter
 W, H = 1280, 1520
@@ -91,5 +92,5 @@ a = np.asarray(im.convert('RGB')).astype(np.float32)
 a += rng.normal(0, 3.5, a.shape[:2])[..., None]
 vx = (xx / W - 0.5); vy = (yy / H - 0.25)
 a *= (1 - 0.35 * np.clip(vx ** 2 * 2.2 + vy ** 2 * 0.8, 0, 1))[..., None]
-Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save('/home/claude/kr2l/src/wallpaper.jpg', quality=88)
+Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'wallpaper.jpg'), quality=88)
 Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).crop((0, 0, W, 520)).save('/tmp/s/wp_top.png')

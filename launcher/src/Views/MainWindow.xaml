@@ -1,0 +1,524 @@
+<Window x:Class="KR2Launcher.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:KR2Launcher.Views"
+        xmlns:vm="clr-namespace:KR2Launcher.ViewModels"
+        Title="Ken's Rage 2 Recomp Launcher"
+        Icon="pack://application:,,,/assets/app.ico"
+        WindowStyle="None" ResizeMode="NoResize" WindowState="Maximized"
+        Background="Black" Foreground="{StaticResource Text}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
+
+    <Window.Resources>
+        <v:OkBrushConverter x:Key="OkBrush" />
+        <v:BoolToVisibility x:Key="Vis" />
+        <v:BoolToVisibility x:Key="NotVis" Invert="True" />
+        <v:EqualsConverter x:Key="Equals" />
+        <v:TextToVisibility x:Key="TextVis" />
+
+        <!-- ===== settings row templates ===== -->
+        <DataTemplate DataType="{x:Type vm:Choice}">
+            <Grid Margin="0,0,0,26">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="400" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,30,0">
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" FontSize="19" />
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="0,4,0,0" Visibility="{Binding Hint, Converter={StaticResource TextVis}}" />
+                </StackPanel>
+                <Border Grid.Column="1" Background="#26FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" Height="48" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource IconButton}" Command="{Binding PrevCommand}" Height="46">
+                            <Path Data="M8,0 L0,7 L8,14" Stroke="{StaticResource Red}" StrokeThickness="2.5" />
+                        </Button>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Text}" Style="{StaticResource Label}" FontSize="19" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Position}" FontSize="11" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,3" />
+                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Command="{Binding NextCommand}" Height="46">
+                            <Path Data="M0,0 L8,7 L0,14" Stroke="{StaticResource Red}" StrokeThickness="2.5" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:Toggle}">
+            <Grid Margin="0,0,0,26">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="400" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,30,0">
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" FontSize="19" />
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="0,4,0,0" Visibility="{Binding Hint, Converter={StaticResource TextVis}}" />
+                </StackPanel>
+                <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding On}" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:PathField}">
+            <StackPanel Margin="0,0,0,28">
+                <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" FontSize="19" Margin="0,0,0,8" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Style="{StaticResource Field}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="1" Style="{StaticResource ActionButton}" Content="BROWSE" Margin="12,0,0,0"
+                            Command="{Binding DataContext.BrowseCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                </Grid>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding Hint, Converter={StaticResource TextVis}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:TextField}">
+            <StackPanel Margin="0,0,0,28">
+                <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" FontSize="19" Margin="0,0,0,8" />
+                <TextBox Style="{StaticResource Field}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas" />
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding Hint, Converter={StaticResource TextVis}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:InfoRow}">
+            <Border Margin="0,4,0,26" Padding="18,14" Background="#1AE0262B" BorderBrush="{StaticResource Red}" BorderThickness="3,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" FontSize="14" Foreground="{StaticResource Dim}" />
+                    <TextBlock Text="{Binding Text}" Style="{StaticResource Hint}" Foreground="{StaticResource Text}" FontSize="16" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- detected hardware + recommendation (top of the Graphics tab) -->
+        <DataTemplate x:Key="PairTemplate" DataType="{x:Type vm:InfoPair}">
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Label}" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="14" Foreground="{StaticResource Dim}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Hint}" Foreground="{StaticResource Text}" FontSize="16" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:HardwareCard}">
+            <Border Margin="0,0,0,34" Padding="26,22" Background="#14FFFFFF" BorderBrush="{StaticResource Red}" BorderThickness="3,0,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="YOUR SYSTEM" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="14" Foreground="{StaticResource Red}" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource PairTemplate}" Focusable="False" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="30,0,0,0" VerticalAlignment="Center" MinWidth="250">
+                        <TextBlock Text="RECOMMENDED" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="14" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Recommended}" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold" FontSize="46" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                        <Button Style="{StaticResource PrimaryAction}" Content="AUTO-CONFIGURE" Command="{Binding AutoConfigureCommand}" Margin="0,0,0,10" />
+                        <Button Style="{StaticResource ActionButton}" Content="RESET TO RECOMMENDED" Command="{Binding ResetRecommendedCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- status bar item -->
+        <DataTemplate x:Key="StatusTemplate" DataType="{x:Type vm:StatusItem}">
+            <StackPanel Margin="0,0,64,0">
+                <TextBlock Text="{Binding Label}" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="13" Foreground="{StaticResource Dim}" />
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Ellipse Width="8" Height="8" Fill="{Binding Ok, Converter={StaticResource OkBrush}}" VerticalAlignment="Center" Margin="0,1,9,0" />
+                    <TextBlock Text="{Binding Value}" Style="{StaticResource Label}" FontSize="17" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root" ClipToBounds="True">
+
+        <!-- ================= background ================= -->
+        <Image x:Name="Bg" Stretch="UniformToFill" RenderTransformOrigin="0.62,0.45" RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="BgScale" ScaleX="1" ScaleY="1" />
+                    <TranslateTransform x:Name="BgShift" />
+                </TransformGroup>
+            </Image.RenderTransform>
+        </Image>
+
+        <!-- readability overlays -->
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#F0050506" Offset="0" />
+                    <GradientStop Color="#C0050506" Offset="0.32" />
+                    <GradientStop Color="#40050506" Offset="0.62" />
+                    <GradientStop Color="#30050506" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#99000000" Offset="0" />
+                    <GradientStop Color="#00000000" Offset="0.22" />
+                    <GradientStop Color="#00000000" Offset="0.62" />
+                    <GradientStop Color="#F2000000" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.75" RadiusY="0.8">
+                    <GradientStop Color="#00000000" Offset="0.55" />
+                    <GradientStop Color="#B0000000" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- red atmospheric haze (pulses) -->
+        <Rectangle x:Name="Haze" IsHitTestVisible="False" Opacity="0.55" CacheMode="BitmapCache">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.82,0.92" GradientOrigin="0.82,0.95" RadiusX="0.55" RadiusY="0.5">
+                    <GradientStop Color="#70E0262B" Offset="0" />
+                    <GradientStop Color="#228E0E12" Offset="0.5" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <v:ParticleLayer x:Name="Particles" />
+
+        <!-- ================= stage: designed at 1920x1080, scaled to any screen ================= -->
+        <Viewbox Stretch="Uniform">
+            <Grid x:Name="Stage" Width="1920" Height="1080">
+
+                <!-- big kanji watermark (北斗 "Big Dipper") -->
+                <TextBlock x:Name="Kanji" Text="北斗" FontFamily="{StaticResource Kanji}" FontWeight="Black" FontSize="420"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,40,80" Opacity="0.07" IsHitTestVisible="False">
+                    <TextBlock.Foreground>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FFE0262B" Offset="0" />
+                            <GradientStop Color="#00E0262B" Offset="1" />
+                        </LinearGradientBrush>
+                    </TextBlock.Foreground>
+                </TextBlock>
+
+                <!-- ================= MAIN SCREEN ================= -->
+                <Grid x:Name="MainScreen">
+                    <StackPanel x:Name="LeftColumn" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="150,0,0,90">
+                        <TextBlock x:Name="Tagline" Text="UNOFFICIAL  PC  RECOMPILATION" FontFamily="{StaticResource Display}" FontStretch="Condensed"
+                                   FontWeight="SemiBold" FontSize="18" Foreground="{StaticResource Red}" Margin="4,0,0,10" />
+                        <TextBlock x:Name="TitleTop" Text="FIST OF THE NORTH STAR" FontFamily="{StaticResource Display}" FontStretch="Condensed"
+                                   FontWeight="SemiBold" FontSize="46" Foreground="{StaticResource Text}" Effect="{StaticResource SoftShadow}" />
+                        <TextBlock x:Name="TitleMain" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold"
+                                   FontSize="158" Margin="-6,-28,0,-14">
+                            <TextBlock.Effect>
+                                <DropShadowEffect Color="#FFE0262B" BlurRadius="40" ShadowDepth="0" Opacity="0.45" />
+                            </TextBlock.Effect>
+                            <Run Text="KEN'S RAGE">
+                                <Run.Foreground>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FFFFFFFF" Offset="0" />
+                                        <GradientStop Color="#FFE8DFD8" Offset="0.55" />
+                                        <GradientStop Color="#FFA89C94" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Run.Foreground>
+                            </Run><Run Text=" 2">
+                                <Run.Foreground>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FFFF4A4F" Offset="0" />
+                                        <GradientStop Color="#FFB3151A" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Run.Foreground>
+                            </Run>
+                        </TextBlock>
+                        <Rectangle x:Name="TitleLine" Height="3" Width="560" HorizontalAlignment="Left" Margin="2,6,0,14" RenderTransformOrigin="0,0.5">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#FFE0262B" Offset="0" />
+                                    <GradientStop Color="#00E0262B" Offset="1" />
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <TextBlock x:Name="Subtitle" Text="THE LEGEND OF THE TRUE SAVIOR" FontFamily="{StaticResource Display}" FontStretch="Condensed"
+                                   FontSize="24" Foreground="#FFCFC6C0" Margin="4,0,0,58" />
+
+                        <StackPanel x:Name="Menu" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+                            <Button x:Name="PlayButton" Style="{StaticResource PlayButton}" Content="PLAY GAME" Command="{Binding PlayCommand}" />
+                            <TextBlock x:Name="PlayHint" Text="{Binding PlayHint}" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="15"
+                                       Foreground="{StaticResource Dim}" Margin="4,12,0,26" MaxWidth="620" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                            <Button x:Name="SettingsButton" Style="{StaticResource MenuButton}" Content="SETTINGS" Command="{Binding SettingsCommand}" />
+                            <Button x:Name="FilesButton" Style="{StaticResource MenuButton}" Content="GAME FILES" Command="{Binding FilesCommand}" />
+                            <Button x:Name="ExitButton" Style="{StaticResource MenuButton}" Content="EXIT" Command="{Binding ExitCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- rotating info card (right) -->
+                    <Border x:Name="InfoCard" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,110,190" Width="470"
+                            Background="#B30B0A0D" BorderBrush="{StaticResource Red}" BorderThickness="3,0,0,0" Padding="28,22">
+                        <StackPanel>
+                            <TextBlock Text="DID YOU KNOW" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="13" Foreground="{StaticResource Red}" />
+                            <TextBlock x:Name="InfoTitle" Style="{StaticResource Label}" FontSize="24" Margin="0,6,0,6" />
+                            <TextBlock x:Name="InfoBody" Style="{StaticResource Hint}" FontSize="16" Foreground="#FFD9D1CB" MinHeight="44" />
+                            <ItemsControl x:Name="InfoDots" Margin="0,14,0,0">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- status bar -->
+                    <Grid x:Name="StatusBar" VerticalAlignment="Bottom" Margin="150,0,110,54">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Rectangle Height="1" Fill="{StaticResource Line}" Margin="0,0,0,22" />
+                        <ItemsControl Grid.Row="1" x:Name="StatusItems" ItemTemplate="{StaticResource StatusTemplate}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" FontFamily="{StaticResource Display}" FontStretch="Condensed"
+                                   FontSize="15" Foreground="{StaticResource Dim}" Text="ENTER  PLAY     ESC  BACK / EXIT" />
+                    </Grid>
+                </Grid>
+
+                <!-- ================= SETTINGS ================= -->
+                <Grid x:Name="SettingsScreen" Visibility="Collapsed">
+                    <Rectangle Fill="#66000000" />
+                    <Border x:Name="SettingsPanel" HorizontalAlignment="Right" Width="1180" Background="{StaticResource Glass}" BorderBrush="{StaticResource Red}" BorderThickness="3,0,0,0">
+                        <Grid Margin="80,70,80,56">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="SETTINGS" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold" FontSize="64" />
+                                <TextBlock Text="設定" FontFamily="{StaticResource Kanji}" FontSize="30" Foreground="{StaticResource Red}" VerticalAlignment="Bottom" Margin="18,0,0,14" />
+                            </StackPanel>
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding SettingsVm.Tabs}" Margin="0,20,0,0">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource TabButton}" Content="{Binding Title}"
+                                                Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                            <Button.Tag>
+                                                <MultiBinding Converter="{StaticResource Equals}">
+                                                    <Binding />
+                                                    <Binding Path="DataContext.SettingsVm.SelectedTab" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                </MultiBinding>
+                                            </Button.Tag>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Rectangle Grid.Row="1" Height="1" Fill="{StaticResource Line}" VerticalAlignment="Bottom" />
+                            <ScrollViewer x:Name="SettingsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,36,0,20" Focusable="False">
+                                <ItemsControl x:Name="SettingsRows" ItemsSource="{Binding SettingsVm.SelectedTab.Rows}" Margin="0,0,24,0" Focusable="False" />
+                            </ScrollViewer>
+                            <Grid Grid.Row="3">
+                                <Button Style="{StaticResource ActionButton}" Content="RESTORE DEFAULTS" HorizontalAlignment="Left" Command="{Binding RestoreDefaultsCommand}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource ActionButton}" Content="CANCEL" Command="{Binding BackCommand}" Margin="0,0,14,0" />
+                                    <Button Style="{StaticResource PrimaryAction}" Content="SAVE" MinWidth="200" Command="{Binding SaveSettingsCommand}" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- ================= GAME FILES ================= -->
+                <Grid x:Name="FilesScreen" Visibility="Collapsed">
+                    <Rectangle Fill="#66000000" />
+                    <Border x:Name="FilesPanel" HorizontalAlignment="Right" Width="1180" Background="{StaticResource Glass}" BorderBrush="{StaticResource Red}" BorderThickness="3,0,0,0">
+                        <Grid Margin="80,70,80,56">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="GAME FILES" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold" FontSize="64" />
+                                <TextBlock Text="ファイル" FontFamily="{StaticResource Kanji}" FontSize="30" Foreground="{StaticResource Red}" VerticalAlignment="Bottom" Margin="18,0,0,14" />
+                            </StackPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,36,0,20" Focusable="False">
+                                <StackPanel Margin="0,0,24,0">
+                                    <!-- executable -->
+                                    <TextBlock Text="GAME EXECUTABLE" Style="{StaticResource Label}" FontSize="19" />
+                                    <TextBlock Text="{Binding ExePath}" Style="{StaticResource Hint}" Foreground="{StaticResource Text}" FontFamily="Cascadia Mono, Consolas" Margin="0,8,0,6" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                        <Ellipse Width="9" Height="9" Fill="{Binding ExeOk, Converter={StaticResource OkBrush}}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ExeState}" Style="{StaticResource Label}" FontSize="16" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,40">
+                                        <Button Style="{StaticResource ActionButton}" Content="SELECT EXECUTABLE" Command="{Binding SelectExeCommand}" Margin="0,0,12,0" />
+                                        <Button Style="{StaticResource ActionButton}" Content="OPEN GAME FOLDER" Command="{Binding OpenGameFolderCommand}" />
+                                    </StackPanel>
+
+                                    <!-- game data -->
+                                    <TextBlock Text="GAME DATA (FROM YOUR DISC)" Style="{StaticResource Label}" FontSize="19" />
+                                    <TextBlock Text="{Binding DataPath}" Style="{StaticResource Hint}" Foreground="{StaticResource Text}" FontFamily="Cascadia Mono, Consolas" Margin="0,8,0,6" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                        <Ellipse Width="9" Height="9" Fill="{Binding DataOk, Converter={StaticResource OkBrush}}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DataState}" Style="{StaticResource Label}" FontSize="16" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <Button Style="{StaticResource PrimaryAction}" Content="SET UP FROM ISO" Command="{Binding SetupIsoCommand}" Margin="0,0,12,0"
+                                                Visibility="{Binding NeedsSetup, Converter={StaticResource Vis}}" />
+                                        <Button Style="{StaticResource ActionButton}" Content="SET UP FROM ISO" Command="{Binding SetupIsoCommand}" Margin="0,0,12,0"
+                                                Visibility="{Binding NeedsSetup, Converter={StaticResource NotVis}}" />
+                                        <Button Style="{StaticResource ActionButton}" Content="ADD DLC" Command="{Binding AddDlcCommand}" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14"
+                                               Text="Setup reads your own Ken's Rage 2 disc image (Xbox 360, USA/Europe), checks it's the supported version and extracts it. The ISO isn't needed afterwards." />
+
+                                    <!-- setup progress -->
+                                    <Border Visibility="{Binding SetupRunning, Converter={StaticResource Vis}}" Background="#1AE0262B" Padding="20,18" Margin="0,0,0,30">
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Text="{Binding SetupText}" Style="{StaticResource Label}" FontSize="16" VerticalAlignment="Center" />
+                                                <Button Style="{StaticResource ActionButton}" Content="CANCEL" HorizontalAlignment="Right" Height="38" Command="{Binding CancelSetupCommand}" />
+                                            </Grid>
+                                            <ProgressBar Style="{StaticResource Progress}" Value="{Binding SetupFraction, Mode=OneWay}" Margin="0,14,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- VC++ runtime -->
+                                    <Border Visibility="{Binding NeedsVcRuntime, Converter={StaticResource Vis}}" Background="#26E0262B" BorderBrush="{StaticResource Red}" BorderThickness="3,0,0,0" Padding="20,18" Margin="0,0,0,30">
+                                        <Grid>
+                                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource Text}" Margin="0,0,260,0" VerticalAlignment="Center"
+                                                       Text="The Microsoft Visual C++ Redistributable (x64) is missing. The game needs it. Install it, then reopen the launcher." />
+                                            <Button Style="{StaticResource PrimaryAction}" Content="GET VC++ RUNTIME" HorizontalAlignment="Right" Command="{Binding VcRuntimeCommand}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- folders -->
+                                    <TextBlock Text="FOLDERS" Style="{StaticResource Label}" FontSize="19" Margin="0,0,0,12" />
+                                    <WrapPanel Margin="0,0,0,12">
+                                        <Button Style="{StaticResource ActionButton}" Content="SAVES" Command="{Binding OpenSavesCommand}" Margin="0,0,12,12" />
+                                        <Button Style="{StaticResource ActionButton}" Content="LOGS" Command="{Binding OpenLogsCommand}" Margin="0,0,12,12" />
+                                        <Button Style="{StaticResource ActionButton}" Content="MODS" Command="{Binding OpenModsCommand}" Margin="0,0,12,12" />
+                                        <Button Style="{StaticResource ActionButton}" Content="LAUNCHER FOLDER" Command="{Binding OpenLauncherFolderCommand}" Margin="0,0,12,12" />
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Text="The launcher never modifies, replaces or patches the game's files." />
+                                </StackPanel>
+                            </ScrollViewer>
+                            <Button Grid.Row="2" Style="{StaticResource PrimaryAction}" Content="BACK" MinWidth="200" HorizontalAlignment="Right" Command="{Binding BackCommand}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- toast -->
+                <Border x:Name="ToastBox" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,46,0,0" Padding="26,14" MaxWidth="1100"
+                        Background="#E60B0A0D" BorderThickness="0,0,0,3" BorderBrush="{StaticResource Red}" Opacity="0" IsHitTestVisible="False">
+                    <TextBlock x:Name="ToastLabel" Style="{StaticResource Label}" FontSize="18" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- window controls -->
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Margin="0,14,18,0">
+                    <Button Style="{StaticResource IconButton}" ToolTip="Minimize" Click="Minimize_Click">
+                        <Rectangle Width="14" Height="2" Fill="{StaticResource Text}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" ToolTip="Exit" Command="{Binding ExitCommand}">
+                        <Path Data="M0,0 L13,13 M13,0 L0,13" Stroke="{StaticResource Text}" StrokeThickness="2" />
+                    </Button>
+                </StackPanel>
+
+                <!-- ================= first launch: recommended settings ================= -->
+                <Grid x:Name="SetupLayer" Visibility="Collapsed">
+                    <Rectangle Fill="#D9000000" />
+                    <Border x:Name="SetupBox" Width="1380" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F20B0A0D"
+                            BorderBrush="{StaticResource Red}" BorderThickness="0,3,0,0" Padding="64,50">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="RECOMMENDED SETTINGS" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold" FontSize="56" />
+                                <TextBlock Text="推奨" FontFamily="{StaticResource Kanji}" FontSize="30" Foreground="{StaticResource Red}" VerticalAlignment="Bottom" Margin="18,0,0,12" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" FontSize="18" Margin="0,6,0,30"
+                                       Text="We checked your PC and picked settings for smooth 60 FPS gameplay with the best picture it can hold." />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="60" />
+                                    <ColumnDefinition Width="460" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="YOUR SYSTEM" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="15" Foreground="{StaticResource Red}" Margin="0,0,0,14" />
+                                    <ItemsControl ItemsSource="{Binding SetupLines}" ItemTemplate="{StaticResource PairTemplate}" Focusable="False" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="GRAPHICS PRESET" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontSize="15" Foreground="{StaticResource Dim}" />
+                                    <TextBlock Text="{Binding SetupPreset}" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold" FontSize="92" Margin="-3,-10,0,4">
+                                        <TextBlock.Effect><DropShadowEffect Color="#FFE0262B" BlurRadius="30" ShadowDepth="0" Opacity="0.6" /></TextBlock.Effect>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding SetupReasons}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding StringFormat=• {0}}" Style="{StaticResource Hint}" Foreground="#FFD9D1CB" FontSize="16" Margin="0,0,0,6" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding SetupWarnings}" Focusable="False" Margin="0,6,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding StringFormat=⚠ {0}}" Style="{StaticResource Hint}" Foreground="{StaticResource Red}" FontSize="16" Margin="0,0,0,6" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,40,0,0">
+                                <Button Style="{StaticResource ActionButton}" Content="KEEP MY CURRENT SETTINGS" HorizontalAlignment="Left"
+                                        Command="{Binding SetupKeepCommand}" Visibility="{Binding CanKeepSettings, Converter={StaticResource Vis}}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource ActionButton}" Content="CUSTOMIZE" Command="{Binding SetupCustomizeCommand}" Margin="0,0,14,0" />
+                                    <Button x:Name="SetupApplyButton" Style="{StaticResource PrimaryAction}" Content="APPLY RECOMMENDED" MinWidth="260" Command="{Binding SetupApplyCommand}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ================= dialog ================= -->
+                <Grid x:Name="DialogLayer" Visibility="Collapsed">
+                    <Rectangle Fill="#CC000000" />
+                    <Border x:Name="DialogBox" Width="820" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F20B0A0D"
+                            BorderBrush="{StaticResource Red}" BorderThickness="0,3,0,0" Padding="48,40">
+                        <StackPanel>
+                            <TextBlock x:Name="DialogTitle" FontFamily="{StaticResource Display}" FontStretch="Condensed" FontWeight="Bold" FontSize="40" />
+                            <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto" Margin="0,16,0,30" Focusable="False">
+                                <TextBlock x:Name="DialogBody" Style="{StaticResource Hint}" Foreground="#FFE6DFDA" FontSize="18" />
+                            </ScrollViewer>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="DialogNo" Style="{StaticResource ActionButton}" Margin="0,0,14,0" Click="DialogNo_Click" />
+                                <Button x:Name="DialogYes" Style="{StaticResource PrimaryAction}" MinWidth="180" Click="DialogYes_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Viewbox>
+
+        <!-- ================= intro ================= -->
+        <Rectangle x:Name="IntroSweep" Height="2" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0" RenderTransformOrigin="0.5,0.5">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#00E0262B" Offset="0" />
+                    <GradientStop Color="#FFFF4A4F" Offset="0.5" />
+                    <GradientStop Color="#00E0262B" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+            <Rectangle.Effect><DropShadowEffect Color="#FFE0262B" BlurRadius="30" ShadowDepth="0" /></Rectangle.Effect>
+        </Rectangle>
+        <Rectangle x:Name="IntroBlack" Fill="Black" IsHitTestVisible="False" />
+    </Grid>
+</Window>

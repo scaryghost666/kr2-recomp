@@ -34,7 +34,7 @@ static class Tests
     }
 
     static readonly string[] PcPrefixes = { "--ui.fullscreen_exclusive=", "--ui.monitor=", "--ui.aspect_ratio=",
-        "--ui.video_mode_", "--gpu.", "--xenos.", "--apu.", "--hid." };
+        "--ui.video_mode_", "--gpu.", "--xenos.", "--apu.", "--hid.", "--kernel." };
     static string Core(List<string> args)
     {
         var keep = new List<string>();
@@ -226,6 +226,11 @@ static class Tests
                 p = Planner.Build(Norm(new LauncherSettings { GameWidth = 1280, GameHeight = 720, RenderScale = 3 }), b, fs);
                 True(Has(p, "--gpu.resolution_scale_x=3") && !p.Checks.Exists(c => c.Message.Contains("Game resolution 1280x720")), "720p+3x no res warning");
                 Eq(false, Planner.Build(Norm(new LauncherSettings { RenderScale = 9 }), b, fs).CanLaunch, "render scale capped");
+                // Render scale > 1 needs readback_resolve, or enemies/body parts vanish
+                Eq(0, CountPrefix(Planner.Build(Norm(new LauncherSettings()), b, fs), "--gpu.xenos.readback_resolve"), "1x: no readback");
+                True(Has(Planner.Build(Norm(new LauncherSettings { RenderScale = 2 }), b, fs), "--gpu.xenos.readback_resolve=true"), "2x: readback on");
+                p = Planner.Build(Norm(new LauncherSettings { RenderScale = 2, ExtraArgs = "--readback_resolve=false" }), b, fs);
+                Eq(0, CountPrefix(p, "--gpu.xenos.readback_resolve"), "extra args can override readback");
                 Eq(false, Planner.Build(Norm(new LauncherSettings { GameWidth = 5000 }), b, fs).CanLaunch, "game res range");
                 Eq(false, Planner.Build(Norm(new LauncherSettings { AspectRatio = "7:3" }), b, fs).CanLaunch, "bad aspect blocked");
                 Eq(false, Planner.Build(Norm(new LauncherSettings { VolumePercent = 300 }), b, fs).CanLaunch, "volume range");
@@ -235,6 +240,104 @@ static class Tests
                 True(Has(p, "--ui.fullscreen_exclusive=false"), "windowed never exclusive");
                 p = Planner.Build(Norm(new LauncherSettings { FixMissingParts = false }), b, fs);
                 Eq(0, CountPrefix(p, "--gpu.xenos.allow_invalid_fetch_constants"), "fix off -> no arg");
+
+                // ---------- graphics system ----------
+                {
+                    var hw9070 = new HardwareProfile { GpuName = "AMD Radeon RX 9070 XT", GpuVendorId = 0x1002, DedicatedVramMB = 16304, SupportsD3D12 = true, HasVulkan = true,
+                        SystemRamMB = 32768, CpuThreads = 16, MonitorWidth = 3840, MonitorHeight = 2160, Source = "dxgi" };
+                    var r = Graphics.Recommend(hw9070, new LauncherSettings());
+                    Eq(GraphicsPreset.Ultra, r.Preset, "16 GB desktop -> ultra");
+                    Eq(3, r.Settings.RenderScale, "ultra = 3x"); Eq(3840, r.Settings.GameWidth, "4K monitor -> 4K output");
+                    Eq(true, r.Settings.GraphicsConfigured, "recommendation marks configured");
+
+                    var hwLaptop = new HardwareProfile { GpuName = "NVIDIA GeForce RTX 3050 Laptop GPU", GpuVendorId = 0x10DE, DedicatedVramMB = 4096, SupportsD3D12 = true,
+                        SystemRamMB = 16384, CpuThreads = 12, MonitorWidth = 1920, MonitorHeight = 1080, Source = "dxgi" };
+                    r = Graphics.Recommend(hwLaptop, new LauncherSettings());
+                    Eq(GraphicsPreset.Medium, r.Preset, "4 GB laptop -> medium (2x ran ~45 FPS in testing)");
+                    Eq(1, r.Settings.RenderScale, "medium = 1x"); Eq("fxaa", r.Settings.AntiAliasing, "medium = FXAA");
+                    Eq(1920, r.Settings.GameWidth, "1080p monitor -> 1080p output");
+
+                    var hw3070m = new HardwareProfile { GpuName = "NVIDIA GeForce RTX 3070 Laptop GPU", GpuVendorId = 0x10DE, DedicatedVramMB = 8192, SupportsD3D12 = true, Source = "dxgi" };
+                    Eq(GraphicsPreset.Medium, Graphics.Recommend(hw3070m, new LauncherSettings()).Preset, "8 GB laptop steps down high -> medium");
+                    var hw3070 = new HardwareProfile { GpuName = "NVIDIA GeForce RTX 3070", GpuVendorId = 0x10DE, DedicatedVramMB = 8192, SupportsD3D12 = true, Source = "dxgi" };
+                    Eq(GraphicsPreset.High, Graphics.Recommend(hw3070, new LauncherSettings()).Preset, "8 GB desktop -> high");
+                    var hw1050 = new HardwareProfile { GpuName = "NVIDIA GeForce GTX 1050", GpuVendorId = 0x10DE, DedicatedVramMB = 2048, SupportsD3D12 = true, Source = "dxgi" };
+                    Eq(GraphicsPreset.Low, Graphics.Recommend(hw1050, new LauncherSettings()).Preset, "2 GB -> low");
+                    var hwArc = new HardwareProfile { GpuName = "Intel(R) Arc(TM) A770 Graphics", GpuVendorId = 0x8086, DedicatedVramMB = 16384, SupportsD3D12 = true, Source = "dxgi" };
+                    Eq(false, hwArc.IsIntegrated, "Arc is dedicated");
+                    Eq(GraphicsPreset.Ultra, Graphics.Recommend(hwArc, new LauncherSettings()).Preset, "Arc 16 GB -> ultra");
+
+                    var hwIgpu = new HardwareProfile { GpuName = "Intel(R) UHD Graphics 620", GpuVendorId = 0x8086, DedicatedVramMB = 128, SharedMemoryMB = 8000, SupportsD3D12 = true, Source = "dxgi",
+                        SystemRamMB = 8192, CpuThreads = 8, MonitorWidth = 1366, MonitorHeight = 768 };
+                    r = Graphics.Recommend(hwIgpu, new LauncherSettings());
+                    Eq(true, hwIgpu.IsIntegrated, "UHD 620 is integrated"); Eq(GraphicsPreset.Low, r.Preset, "integrated -> low");
+                    Eq(1366, r.Settings.GameWidth, "1366x768 output width"); Eq(768, r.Settings.GameHeight, "1366x768 output height");
+                    var hwApu = new HardwareProfile { GpuName = "AMD Radeon(TM) Graphics", GpuVendorId = 0x1002, DedicatedVramMB = 512 - 1, Source = "dxgi", SupportsD3D12 = true };
+                    Eq(GraphicsPreset.Low, Graphics.Recommend(hwApu, new LauncherSettings()).Preset, "APU with tiny carve-out -> low");
+
+                    var hwBasic = new HardwareProfile { GpuName = "Microsoft Basic Render Driver", GpuVendorId = 0x1414, IsSoftwareRenderer = true, Source = "dxgi" };
+                    r = Graphics.Recommend(hwBasic, new LauncherSettings());
+                    Eq(GraphicsPreset.Low, r.Preset, "no driver -> low"); True(r.Warnings.Count > 0, "no driver warns");
+
+                    r = Graphics.Recommend(new HardwareProfile(), new LauncherSettings());
+                    Eq(GraphicsPreset.Low, r.Preset, "nothing detected -> low, no crash");
+                    Eq(1920, r.Settings.GameWidth, "nothing detected keeps output resolution");
+
+                    var hwOld = new HardwareProfile { GpuName = "Old card", GpuVendorId = 0x10DE, DedicatedVramMB = 8192, SupportsD3D12 = false, HasVulkan = true, Source = "dxgi" };
+                    Eq("vulkan", Graphics.Recommend(hwOld, new LauncherSettings()).Settings.GraphicsApi, "no D3D12 -> vulkan");
+                    var hwLowRam = new HardwareProfile { GpuName = "NVIDIA GeForce RTX 4090", GpuVendorId = 0x10DE, DedicatedVramMB = 24576, SystemRamMB = 4096, Source = "dxgi", SupportsD3D12 = true };
+                    r = Graphics.Recommend(hwLowRam, new LauncherSettings());
+                    Eq(GraphicsPreset.Medium, r.Preset, "4 GB system RAM caps at medium"); True(r.Warnings.Count > 0, "low RAM warns");
+
+                    var hwWide = new HardwareProfile { GpuName = "x", GpuVendorId = 0x10DE, DedicatedVramMB = 8192, MonitorWidth = 3440, MonitorHeight = 1440, Source = "dxgi", SupportsD3D12 = true };
+                    r = Graphics.Recommend(hwWide, new LauncherSettings());
+                    Eq(2560, r.Settings.GameWidth, "ultrawide -> 16:9 that fits (w)"); Eq(1440, r.Settings.GameHeight, "ultrawide -> 16:9 that fits (h)");
+                    var hw5k = new HardwareProfile { GpuName = "x", GpuVendorId = 0x10DE, DedicatedVramMB = 8192, MonitorWidth = 5120, MonitorHeight = 2880, Source = "dxgi", SupportsD3D12 = true };
+                    True(Graphics.Recommend(hw5k, new LauncherSettings()).Settings.GameWidth <= Planner.MaxGameW, "5K monitor clamped to SDK max");
+
+                    // recommendation keeps things presets don't own
+                    var mine = new LauncherSettings { Language = 4 };
+                    r = Graphics.Recommend(hwLaptop, mine);
+                    Eq(4, r.Settings.Language, "recommendation keeps language");
+
+                    // presets round-trip and match
+                    var gs = new LauncherSettings();
+                    foreach (var pr in new[] { GraphicsPreset.Low, GraphicsPreset.Medium, GraphicsPreset.High, GraphicsPreset.Ultra })
+                    { Graphics.Apply(gs, pr); Eq(pr, Graphics.Match(gs), "preset matches " + pr); }
+                    gs.Anisotropic = 3; Eq(GraphicsPreset.Custom, Graphics.Match(gs), "edited -> custom");
+                    var rt = LauncherSettings.Parse(new LauncherSettings { Preset = "high", AntiAliasing = "fxaa_extreme", FpsLimit = 30, AsyncShaders = false, GraphicsConfigured = true }.Serialize());
+                    Eq("high", rt.Preset, "preset round-trips"); Eq("fxaa_extreme", rt.AntiAliasing, "AA round-trips");
+                    Eq(30, rt.FpsLimit, "fps limit round-trips"); Eq(false, rt.AsyncShaders, "async round-trips"); Eq(true, rt.GraphicsConfigured, "configured round-trips");
+                    Eq("none", LauncherSettings.Parse("AntiAliasing=msaa16x").AntiAliasing, "bad AA ignored");
+                    Eq(0, LauncherSettings.Parse("FpsLimit=144").FpsLimit, "bad fps limit ignored");
+                    Eq(false, new LauncherSettings().GraphicsConfigured, "old ini -> not configured (gets the prompt)");
+
+                    // arguments
+                    var pp = Planner.Build(Norm(new LauncherSettings { AntiAliasing = "fxaa" }), b, fs);
+                    True(Has(pp, "--gpu.xenos.swap_post_effect=fxaa"), "fxaa arg");
+                    True(Has(Planner.Build(Norm(new LauncherSettings()), b, fs), "--gpu.xenos.swap_post_effect=none"), "aa off arg");
+                    True(Has(Planner.Build(Norm(new LauncherSettings { AsyncShaders = false }), b, fs), "--gpu.xenos.async_shader_compilation=false"), "async off arg");
+                    pp = Planner.Build(Norm(new LauncherSettings { FpsLimit = 30 }), b, fs);
+                    True(Has(pp, "--gpu.frame_limit=30") && Has(pp, "--gpu.vsync=true"), "30 cap keeps vsync on");
+                    Eq(1, CountPrefix(pp, "--gpu.frame_limit"), "frame_limit passed once");
+                    Eq(false, Planner.Build(Norm(new LauncherSettings { FpsLimit = 45 }), b, fs).CanLaunch, "bad fps limit blocked");
+                    Eq(false, Planner.Build(Norm(new LauncherSettings { AntiAliasing = "taa" }), b, fs).CanLaunch, "bad AA blocked");
+                    pp = Planner.Build(Norm(new LauncherSettings { AntiAliasing = "fxaa", ExtraArgs = "--swap_post_effect=fxaa_extreme" }), b, fs);
+                    Eq(0, CountPrefix(pp, "--gpu.xenos.swap_post_effect"), "extra args override AA");
+                }
+
+                // Game language: English by default; French/Italian/match-Windows map to XLanguage IDs
+                Eq(1, new LauncherSettings().Language, "language defaults to English");
+                True(Has(Planner.Build(Norm(new LauncherSettings()), b, fs), "--kernel.user_language=1"), "english arg");
+                True(Has(Planner.Build(Norm(new LauncherSettings { Language = 4 }), b, fs), "--kernel.user_language=4"), "french arg");
+                True(Has(Planner.Build(Norm(new LauncherSettings { Language = 6 }), b, fs), "--kernel.user_language=6"), "italian arg");
+                True(Has(Planner.Build(Norm(new LauncherSettings { Language = 0 }), b, fs), "--kernel.user_language=0"), "match windows arg");
+                Eq(false, Planner.Build(Norm(new LauncherSettings { Language = 3 }), b, fs).CanLaunch, "language not on disc blocked");
+                Eq(4, LauncherSettings.Parse("Language=4").Language, "ini french");
+                Eq(1, LauncherSettings.Parse("Language=2").Language, "ini japanese (not on disc) -> english");
+                Eq(6, LauncherSettings.Parse(new LauncherSettings { Language = 6 }.Serialize()).Language, "language round-trips");
+                p = Planner.Build(Norm(new LauncherSettings { Language = 4, ExtraArgs = "--user_language=6" }), b, fs);
+                Eq(0, CountPrefix(p, "--kernel.user_language"), "extra args override language (short name)");
 
                 // Extra arguments still win, by full or short name
                 p = Planner.Build(Norm(new LauncherSettings { FrameRate = 60, ExtraArgs = "--vblank_rate=90" }), b, fs);

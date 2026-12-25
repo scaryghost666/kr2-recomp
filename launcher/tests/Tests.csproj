@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for the launcher's core logic. Plain .NET 8 console app; runs on any OS. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <StartupObject>Tests</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Core/*.cs" />
+    <!-- SetupTests.cs needs generated disc images (tools/extract/make_test_iso.py); run it separately. -->
+    <Compile Remove="SetupTests.cs" />
+  </ItemGroup>
+</Project>

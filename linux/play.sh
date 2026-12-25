@@ -11,7 +11,7 @@ fi
 # Defaults, then the user's settings
 GAME_RESOLUTION=auto; RENDER_SCALE=1; FULLSCREEN=true; WINDOW_WIDTH=1920; WINDOW_HEIGHT=1080
 ASPECT_RATIO=16:9; ANISOTROPIC=5; FIX_MISSING_PARTS=true; VOLUME_PERCENT=100; MUTE=false
-VIBRATION=true; EXTRA_ARGS=""
+VIBRATION=true; LANGUAGE=english; EXTRA_ARGS=""
 [ -f "$HERE/kr2.conf" ] && . "$HERE/kr2.conf"
 
 is_deck=false
@@ -22,6 +22,15 @@ if [ "$GAME_RESOLUTION" = "auto" ]; then
   if $is_deck; then GAME_RESOLUTION=1280x720; else GAME_RESOLUTION=1920x1080; fi
 fi
 GW="${GAME_RESOLUTION%x*}"; GH="${GAME_RESOLUTION#*x}"
+case "$RENDER_SCALE" in 1|2|3) ;; *) echo "kr2.conf: RENDER_SCALE must be 1, 2 or 3; using 1" >&2; RENDER_SCALE=1 ;; esac
+# Above 1x the game must read its off-screen images back at the right size, or enemies and body
+# parts aren't drawn.
+readback=false; [ "$RENDER_SCALE" -gt 1 ] && readback=true
+case "$LANGUAGE" in
+  french) lang=4 ;; italian) lang=6 ;; auto) lang=0 ;;
+  english) lang=1 ;;
+  *) echo "kr2.conf: unknown LANGUAGE '$LANGUAGE', using english" >&2; lang=1 ;;
+esac
 gain=$(awk -v v="$VOLUME_PERCENT" 'BEGIN { printf "%.2f", v / 100 }')
 
 args=(
@@ -34,6 +43,8 @@ args=(
   "--gpu.anisotropic_override=$ANISOTROPIC"
   "--apu.gain=$gain" "--apu.mute=$MUTE"
   "--hid.vibration=$VIBRATION"
+  "--kernel.user_language=$lang"
+  "--gpu.xenos.readback_resolve=$readback"
 )
 [ "$FIX_MISSING_PARTS" = "true" ] && args+=("--gpu.xenos.allow_invalid_fetch_constants=true")
 # Mods folder: only passed when it holds something besides its README
