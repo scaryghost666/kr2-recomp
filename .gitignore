@@ -18,11 +18,15 @@ out/
 *.obj
 *.zip
 build.log
+bin/
+obj/
+publish/
 
 # --- Runtime / personal files ---
 logs/
 user/
 launcher.ini
 launcher.ini.tmp
+launcher.ini.bad
 kr2_cheats.txt
 *.log
